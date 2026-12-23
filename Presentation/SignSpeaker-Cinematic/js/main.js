@@ -43,6 +43,7 @@ function loop(ms) {
   lack = 0; if (paused) for (const v of Object.values(VID)) v.wait = true; draw(t); if (paused) for (const v of Object.values(VID)) v.wait = false;
   if (fade) { if (!fade.go && (lack === 0 || now - fade.t0 > 1.5)) { fade.go = true; fade.t0 = now; } const k = fade.go ? sg(now, fade.t0, fade.t0 + .55) : 0; if (k >= 1) fade = null; else { g.setTransform(1, 0, 0, 1, 0, 0); al(1 - k * k * (3 - 2 * k), () => g.drawImage(fade.s, 0, 0)); } }
   black += cl(blackTo - black, -d / .4, d / .4); if (black > 0) { g.setTransform(1, 0, 0, 1, 0, 0); al(black, () => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }); }
+  for (const n in SEQ) { const q = SEQ[n]; if (q.map.size && now - q.used > 12) q.clear(); }
   for (const v of Object.values(VID)) if (!v.paused && now - v.used > .4) { v.pause(); v.currentTime = 0; } else if (v.ended && now - v.used > .4) v.currentTime = 0;
 }
 function bar() { [...$('bar').children].forEach((b, k) => b.className = k === STOPS[i].s ? 'on' : k < STOPS[i].s ? 'done' : ''); }
@@ -53,7 +54,9 @@ function unlockAudio() {
     try { AUD.hi.muted = true; AUD.hi.play().then(() => { AUD.hi.pause(); AUD.hi.currentTime = 0; AUD.hi.muted = false; }).catch(() => { AUD.hi.muted = false; }); } catch (e) {}
   }
 }
-function start() { if (started || !$('start').classList.contains('ready')) return; unlockAudio(); started = true; $('start').classList.add('gone'); bar(); if (new URLSearchParams(location.search).has('full')) document.documentElement.requestFullscreen?.().catch(() => {}); const q = new URLSearchParams(location.search).get('slide'); if (q) { const k = STOPS.findIndex(s => s.s === q - 1); if (k > 0) { go(k, true); fade = null; } } }
+function start() { if (started || !$('start').classList.contains('ready')) return; unlockAudio(); started = true; $('start').classList.add('gone'); bar(); const q = new URLSearchParams(location.search).get('slide'); if (q) { const k = STOPS.findIndex(s => s.s === q - 1); if (k > 0) { go(k, true); fade = null; } } }
+// Browsers allow full screen only after a key or a click, so the launcher's ?full waits for the first one
+if (new URLSearchParams(location.search).has('full')) { const f = e => { if (e.key === 'Escape') return; removeEventListener('keydown', f, true); removeEventListener('pointerup', f, true); if (!['f', 'F', 'F5'].includes(e.key) && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }; addEventListener('keydown', f, true); addEventListener('pointerup', f, true); }
 function again_() { const c = STOPS[i].clip && VID[STOPS[i].clip]; if (c) { c.currentTime = 0; c.play().catch(() => {}); } else fullTurn(); }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key;
@@ -62,7 +65,7 @@ addEventListener('keydown', e => {
   else if (k === 'Home') go(0, true); else if (k === 'End') go(STOPS.length - 1); else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); full_(); }
   else if (k === 'r' || k === 'R') again_(); else if (k === 'p' || k === 'P') { if (started) pause(!paused); } else if (k === 'b' || k === 'B' || k === '.') blackTo = blackTo ? 0 : 1;
 });
-const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }, onProduct = ([x, y]) => target() && x > 620 && x < 1300 && y > 90 && y < 930;
+const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }, onProduct = ([x, y]) => target() && x > STOPS[i].zone[0] && x < STOPS[i].zone[1] && y > 90 && y < 960;
 let down = null;
 cv.addEventListener('pointerdown', e => { if (e.button) return; const p = pt(e); down = { p, x: p[0], moved: false, on: onProduct(p), tm: performance.now() }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { const p = pt(e); if (down) { const dx = p[0] - down.x; if (!down.moved && Math.hypot(p[0] - down.p[0], p[1] - down.p[1]) > 8) { down.moved = true; if (down.on && !grab()) down.on = false; } if (down.moved && down.on && spin.drag) { const n = performance.now(), dt = Math.max(.004, (n - down.tm) / 1000); spin.a += dx * .38; spin.v = mix(spin.v, cl(dx * .38 / dt, -420, 420), .35); down.tm = n; } down.x = p[0]; } cv.style.cursor = onProduct(p) ? (down?.on ? 'grabbing' : 'grab') : 'default'; });
@@ -75,18 +78,18 @@ $('start').addEventListener('click', start); $('fs').addEventListener('click', f
 NAMES.forEach((n, k) => { const b = document.createElement('button'); b.title = n; b.setAttribute('aria-label', n); b.onclick = () => { b.blur(); start(); go(STOPS.findIndex(s => s.s === k), true); }; $('bar').append(b); });
 function fit() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; } addEventListener('resize', fit); fit();
 
-// Zero sphere sequences loaded (no hall1, dots, gap, knn, hall2) — faster boot!
-const SHOTS = { desk2: 26, spin_g: 70, spin_b: 50, cad_g: 50, cad_b: 50, sign: 50, stack: 50, fist: 50, boxhall: 26 }, CLIPS = { proto: 0 };
+// shot: how many decoded frames to keep
+const SHOTS = { talk: 40, tiles: 8, arcs: 40, duo: 40, hwg: 45, hwb: 45, spin_g: 60, spin_b: 60, sign: 45, laptop: 60, layers: 40 }, CLIPS = { proto: 0 };
 async function boot() {
   const get = async u => { const r = await fetch(u); if (!r.ok) throw Error('missing file: ' + u); return r; }; let done = 0; const jobs = [], tick = () => { done++; $('load').style.transform = `scaleX(${done / jobs.length})`; };
-  for (const [n, u, w] of [['Bodoni Moda', 'BodoniModa', '400 900'], ['Instrument Sans', 'InstrumentSans', '400 700']]) jobs.push(async () => { const f = new FontFace(n, await (await get(`fonts/${u}.ttf`)).arrayBuffer(), { weight: w }); await f.load(); document.fonts.add(f); });
-  for (const n of [...ICON.map(x => 'icon_' + x), 'cad_1', 'cad_2', 'cad_3', 'dash']) jobs.push(async () => { IM[n] = await createImageBitmap(await (await get(`img/${n}.webp`)).blob()); });
+  for (const [n, u, w] of [['Instrument Sans', 'InstrumentSans', '400 700']]) jobs.push(async () => { const f = new FontFace(n, await (await get(`fonts/${u}.ttf`)).arrayBuffer(), { weight: w }); await f.load(); document.fonts.add(f); });
+  for (const n of [...ICON.map(x => 'icon_' + x), 'cad_1', 'cad_2', 'cad_3']) jobs.push(async () => { IM[n] = await createImageBitmap(await (await get(`img/${n}.webp`)).blob()); });
   jobs.push(async () => { const a = new Audio(URL.createObjectURL(await (await get('media/speak_hi.wav')).blob())); a.preload = 'auto'; a.volume = 0.95; AUD.hi = a; });
   for (const n in CLIPS) jobs.push(async () => { const v = document.createElement('video'); v.src = URL.createObjectURL(await (await get(`media/${n}.mp4`)).blob()); v.muted = v.loop = !!CLIPS[n]; v.playsInline = true; v.preload = 'auto'; await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error('cannot play ' + n)); }); v.width = v.videoWidth; v.height = v.videoHeight; v.used = 0; VID[n] = v; });
   for (const n in SHOTS) jobs.push(async () => { const m = await (await get(`seq/${n}.json`)).json(); SEQ[n] = new Seq(m, new Uint8Array(await (await get(`seq/${n}.bin`)).arrayBuffer()), SHOTS[n]); });
   jobs.push(async () => { AN = await (await get('seq/anchors.json')).json(); });
   const q = jobs.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { await q.shift()(); tick(); } })); mkGrain(); studio();
-  $('start').classList.add('ready'); $('msg').textContent = 'Press any key or click to begin'; if (new URLSearchParams(location.search).has('auto')) start();
+  $('start').classList.add('ready'); start();
 }
 requestAnimationFrame(loop); boot().catch(e => { $('msg').textContent = 'Could not load: ' + e.message + '. Please start it with "Start Presentation.cmd".'; console.error(e); });
 window.deck = { STOPS, next, prev, go, get state() { return { t: +t.toFixed(2), i, waiting, spin: { ...spin }, lack, clocks: { ...C } }; } };

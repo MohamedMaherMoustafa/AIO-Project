@@ -25,18 +25,10 @@ body.hud #hud > * { pointer-events: auto; }
 #fs { border: 0; background: none; padding: 4px; cursor: pointer; color: #0d2454; line-height: 0; }
 #tip { position: fixed; left: 40px; bottom: 42px; font-size: 14px; font-weight: 600; color: #526585; opacity: 0; transition: opacity .35s; pointer-events: none; }
 body.hud #tip { opacity: 1; }
-#start { position: fixed; inset: 0; background: #f8fafd; color: #0d1f42; display: grid; grid-template-columns: 1fr 1fr; align-items: center; transition: opacity .8s; cursor: pointer; }
+#start { position: fixed; inset: 0; background: #f8fafd; transition: opacity .7s; cursor: pointer; }
 #start.gone { opacity: 0; pointer-events: none; }
-#start .left { padding: 0 8vw; display: flex; flex-direction: column; gap: 18px; }
-#start .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: #1b5fd9; }
-#start h1 { font-size: clamp(44px, 5.2vw, 88px); font-weight: 700; letter-spacing: -.03em; line-height: .96; text-transform: uppercase; color: #0d1f42; }
-#start h1 .red { color: #d91e36; }
-#start h1 .blue { color: #1b5fd9; }
-#start .sub { font-size: 17px; color: #526585; max-width: 440px; line-height: 1.5; }
-#line { width: 240px; height: 3px; background: rgba(27,95,217,.14); overflow: hidden; margin-top: 8px; }
-#load { height: 100%; background: linear-gradient(90deg, #d91e36, #1b5fd9); transform: scaleX(0); transform-origin: left; transition: transform .25s; }
-#msg { font-size: 14px; font-weight: 600; color: #0d2454; letter-spacing: .04em; }
-#start .right { height: 86vh; margin-right: 0; background: linear-gradient(145deg, #0b214d, #16449e); border-radius: 24px 0 0 24px; display: grid; place-items: center; color: rgba(255,255,255,.16); font-size: clamp(48px, 6vw, 110px); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+#start svg { position: absolute; inset: 0; width: 100%; height: 100%; font-family: 'Instrument Sans', system-ui, sans-serif; }
+#load { transform-box: fill-box; transform-origin: left; transform: scaleX(0); transition: transform .25s; }
 </style>
 </head>
 <body>
@@ -44,14 +36,11 @@ body.hud #tip { opacity: 1; }
 <div id="tip"></div>
 <div id="hud"><div id="bar"></div><button id="fs" title="Full screen (F)" aria-label="Full screen"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5"/></svg></button></div>
 <div id="start">
-  <div class="left">
-    <div class="eyebrow">LIVE CONCEPT · STA × AIO</div>
-    <h1>SIGN<br><span class="red">SPEAKER</span><br><span class="blue">GLOVE</span></h1>
-    <div class="sub">AI-integrated smart sign language glove translating hand signs into real-time text and voice.</div>
-    <div id="line"><div id="load"></div></div>
-    <p id="msg">Preparing the presentation</p>
-  </div>
-  <div class="right">3D</div>
+  <!-- Only a thin line while the files load; slide 1 then opens by itself. -->
+  <svg viewBox="0 0 1920 1080" role="img" aria-label="Loading">
+    <rect x="810" y="538" width="300" height="4" rx="2" fill="#1b5fd9" opacity=".14"/><rect id="load" x="810" y="538" width="300" height="4" rx="2" fill="#d91e36"/>
+    <text id="msg" x="960" y="590" text-anchor="middle" font-size="20" font-weight="600" fill="#0D2454"></text>
+  </svg>
 </div>
 <script src="js/scenes.js"></script>
 <script src="js/main.js"></script>
